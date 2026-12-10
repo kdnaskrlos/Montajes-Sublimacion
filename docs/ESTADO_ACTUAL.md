@@ -1,12 +1,17 @@
 # Estado actual
-Fecha 2026-12-10. GitHub tiene la versión 1.31.0 en `main`, commit `5ebb750`. El repositorio es público y la PWA está disponible en GitHub Pages.
+Fecha 2026-12-10. GitHub tiene la versión 1.31.0 en `main`, commit `4e3f303`. El repositorio es público y la PWA está disponible en GitHub Pages.
 
 ## I5 · Paginación de la hoja de producción
 
 - La corrección reduce el espacio vertical de los pedidos exclusivamente en impresión. Se conservan el formato carta, la cabecera, el tamaño de la imagen, la tipografía y los colores.
 - **Imprimir** y **Descargar hoja** usan el mismo diseño. El navegador determina los saltos según la altura de cada pedido y mantiene juntos los bloques que caben en una página. Si un pedido por sí solo supera el área imprimible, el navegador puede continuarlo en otra página.
 - Chromium 156 generó PDF carta para ambas salidas. Se obtuvieron 1, 2, 3 y 4 páginas con 4, 8, 12 y 13 pedidos estándar, respectivamente. Un pedido intercalado con 16 tipos de prenda en tres tallas y 70 frases de indicaciones pasó completo a la segunda página. Se revisaron visualmente la primera página de cuatro pedidos, la ficha extensa y la última página del caso de 13.
-- La rama `codex/i5-paginacion-hoja` queda para revisión antes de integrar o desplegar.
+- El PR #8 quedó integrado en `main` en `4e3f303`. La verificación posterior falló antes de compilar y se omitió el despliegue.
+
+## I5 · Arranque de Chrome en CI
+
+- Las pruebas del PR #8 pasaron con Ubuntu 26.04, imagen `20261129.15`. Los dos intentos en `main` fallaron con la imagen `20261207.23` al crear el primer contexto. Las imágenes también cambiaron de Chrome 158.0.8127.88 a 158.0.8127.107 y de kernel. En el segundo intento Chrome seguía generando mensajes de arranque al vencer el plazo de CDP. Los logs no aíslan el componente que ralentizó el arranque. [Ejecución fallida](https://github.com/kdnaskrlos/Montajes-Sublimacion/actions/runs/48632548598).
+- En `codex/ci-chrome-cdp`, la verificación usa Ubuntu 24.04. La suite espera el endpoint de Chrome y verifica CDP antes de crear el primer contexto. El arranque tiene un plazo propio y las operaciones conservan su límite de 12 s. Se mantienen las 45 pruebas.
 
 ## Historial de preparación de la publicación de 1.31.0
 
@@ -104,4 +109,4 @@ I6: mejoras funcionales según necesidades reales del usuario (medio). Evaluar I
 
 ## Próxima acción
 
-Revisar el PR de paginación de I5 antes de autorizar su integración y publicación.
+Revisar el PR de estabilización de CI antes de autorizar su integración y publicación.

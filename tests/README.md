@@ -1,12 +1,14 @@
 # Regresión de I0 a 1.31.0
 
-Desde la raíz del repositorio, con Node.js 18 o superior, Chromium y las herramientas `pdftotext` y `pdfinfo` (Poppler) disponibles:
+Desde la raíz del repositorio, con Node.js 22 o superior, Chromium y las herramientas `pdftotext` y `pdfinfo` (Poppler) disponibles:
 
 ```sh
 node tests/i0.mjs
 ```
 
 Si el ejecutable se llama distinto, indica su ruta con `CHROMIUM`. En la instancia aislada de Codex donde Chromium no pudo iniciar su sandbox interno, el comando verificado fue `node tests/i0.mjs --no-sandbox`. Usa ese argumento solo dentro de un entorno de pruebas aislado.
+
+GitHub Actions ejecuta las 45 pruebas con Google Chrome en Ubuntu 24.04 y registra las versiones del navegador y Node. El script abre CDP mediante un WebSocket de loopback, con un puerto efímero y un perfil temporal. Espera hasta 45 s a que Chrome anuncie su endpoint y se abra la conexión. Luego comprueba `Browser.getVersion` antes de crear el primer contexto. Cada comando CDP conserva el límite de 12 s. Un fallo de ejecución, salida de Chrome o cierre de la conexión se informa en cuanto se detecta.
 
 La prueba sirve el HTML de la rama en un puerto efímero de loopback, bloquea las fuentes remotas y usa perfiles temporales. Crea un SVG y pedidos ficticios, comprueba el almacenamiento, maneja las descargas del navegador e importa el respaldo en un contexto limpio. Los archivos y perfiles temporales se eliminan al terminar.
 

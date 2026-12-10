@@ -1,5 +1,10 @@
 # Bitácora
 
+## 2026-12-10 — Arranque de Chrome en CI
+
+- Base `4e3f303` tras integrar el PR #8. Los dos intentos en la imagen Ubuntu 26.04 `20261207.23` agotaron los 12 s de la primera operación CDP antes de ejecutar las comprobaciones.
+- Se separó el arranque del plazo de los comandos CDP y se fijó Ubuntu 24.04 para verificar. El navegador anuncia su endpoint local antes de la primera operación. Se conservaron las 45 comprobaciones y el HTML de producción.
+
 ## 2026-12-10 — Paginación de producción (I5)
 
 - Base 1.31.0 verificada en `origin/main` (`5ebb750`). La prueba reprodujo tres pedidos estándar en la primera página y uno en la segunda.

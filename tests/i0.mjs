@@ -41,17 +41,29 @@ const server = createServer(async (req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = 'http://127.0.0.1:' + server.address().port;
+const profile = join(dir, 'profile');
 const chrome = spawn(process.env.CHROMIUM || 'chromium', [
   '--headless', '--disable-background-networking', '--no-first-run',
-  '--remote-debugging-pipe', '--user-data-dir=' + join(dir, 'profile'),
-  ...process.argv.slice(2), 'about:blank',
-], { env: { ...process.env, XDG_CONFIG_HOME: dir, XDG_CACHE_HOME: dir }, stdio: ['ignore', 'ignore', 'inherit', 'pipe', 'pipe'] });
+  '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
+  '--user-data-dir=' + profile, ...process.argv.slice(2), 'about:blank',
+], { env: { ...process.env, XDG_CONFIG_HOME: dir, XDG_CACHE_HOME: dir }, stdio: ['ignore', 'ignore', 'inherit'] });
 
+const chromeStopped = new AbortController();
 const chromeClosed = new Promise(resolve => chrome.once('close', resolve));
+chrome.once('error', error => chromeStopped.abort(new Error('No se pudo iniciar Chrome', { cause: error })));
+chrome.once('exit', (code, signal) => {
+  chromeStopped.abort(new Error(`Chrome terminó (código: ${code}, señal: ${signal})`));
+});
 
+let socket;
 let id = 0;
-let buffer = '';
 const pending = new Map();
+function disconnect(error) {
+  for (const finish of pending.values()) finish({ error });
+  pending.clear();
+}
+chromeStopped.signal.addEventListener('abort', () => disconnect(chromeStopped.signal.reason), { once: true });
+
 function send(method, params = {}, sessionId) {
   const requestId = ++id;
   return new Promise((resolve, reject) => {
@@ -59,29 +71,54 @@ function send(method, params = {}, sessionId) {
       pending.delete(requestId);
       reject(new Error('CDP sin respuesta: ' + method));
     }, 12000);
-    pending.set(requestId, message => {
+    const finish = message => {
       clearTimeout(timeout);
-      if (message.error) reject(new Error(method + ': ' + message.error.message));
+      pending.delete(requestId);
+      if (message.error) reject(new Error(`${method}: ${message.error.message}`, { cause: message.error }));
       else resolve(message.result);
-    });
-    chrome.stdio[3].write(JSON.stringify({ id: requestId, method, params, sessionId }) + '\0');
+    };
+    pending.set(requestId, finish);
+    try {
+      chromeStopped.signal.throwIfAborted();
+      if (socket.readyState !== WebSocket.OPEN) throw new Error('Conexión CDP cerrada');
+      socket.send(JSON.stringify({ id: requestId, method, params, sessionId }));
+    } catch (error) {
+      finish({ error });
+    }
   });
 }
-chrome.on('error', error => {
-  for (const finish of pending.values()) finish({ error });
-  pending.clear();
-});
-chrome.stdio[3].on('error', () => {});
-chrome.stdio[4].setEncoding('utf8').on('data', chunk => {
-  buffer += chunk;
-  const messages = buffer.split('\0');
-  buffer = messages.pop();
-  for (const line of messages) {
-    const message = JSON.parse(line);
-    pending.get(message.id)?.(message);
-    pending.delete(message.id);
+
+async function connectChrome() {
+  // Chrome escribe el puerto y la ruta del navegador cuando DevTools está disponible.
+  const deadline = AbortSignal.timeout(45000);
+  const signal = AbortSignal.any([chromeStopped.signal, deadline]);
+  try {
+    while (true) {
+      signal.throwIfAborted();
+      const endpoint = await readFile(join(profile, 'DevToolsActivePort'), { encoding: 'utf8', signal })
+        .catch(error => {
+          if (error.code === 'ENOENT') return '';
+          throw error;
+        });
+      const [port, path] = endpoint.trim().split('\n');
+      if (/^\d+$/.test(port) && path?.startsWith('/devtools/browser/')) {
+        socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+        socket.addEventListener('message', event => {
+          const message = JSON.parse(event.data);
+          pending.get(message.id)?.(message);
+        });
+        socket.addEventListener('close', () => disconnect(new Error('Conexión CDP cerrada')));
+        await once(socket, 'open', { signal });
+        return;
+      }
+      await delay(100, undefined, { signal });
+    }
+  } catch (error) {
+    if (chromeStopped.signal.aborted) throw chromeStopped.signal.reason;
+    if (deadline.aborted) throw new Error('Chrome no abrió la conexión CDP en 45 s', { cause: error });
+    throw error;
   }
-});
+}
 
 async function waitFor(check, description) {
   for (let attempt = 0; attempt < 80; attempt++) {
@@ -296,6 +333,9 @@ async function rechazarI2(p, obj, mensaje) {
 }
 
 try {
+  await connectChrome();
+  const { product } = await send('Browser.getVersion');
+  console.log(`INFO · CDP listo: ${product}`);
   const context = await newContext();
   const p = await page(context);
   await seedOrder(p);
@@ -1638,10 +1678,9 @@ try {
   });
 } finally {
   process.exitCode = failures ? 1 : process.exitCode;
-  if (chrome.pid) {
-    chrome.kill();
-    await chromeClosed;
-  }
+  socket?.close();
+  if (chrome.pid) chrome.kill();
+  await chromeClosed;
   server.close();
   await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }
