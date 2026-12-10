@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,10 @@ jobs:
       - name: Preparar Poppler
         run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Ejecutar pruebas en Chrome
-        run: node tests/i0.mjs --no-sandbox
+        run: |
+          node --version
+          google-chrome --version
+          node tests/i0.mjs --no-sandbox
         env:
           CHROMIUM: google-chrome
       - name: Construir el sitio
