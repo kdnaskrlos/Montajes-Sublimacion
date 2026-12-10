@@ -1364,6 +1364,91 @@ try {
     assert.match(text, /FIN\s+DE\s+INDICACIONES/);
   });
 
+  await check('I5 · Paginación carta en Imprimir y Descargar hoja', async () => {
+    const carpeta = await mkdtemp(join(dir, 'i5-descargas-'));
+    const contexto = await newContext(carpeta);
+    const produccion = await page(contexto);
+    const prendas = Object.fromEntries(
+      'C L FE CH CHL SM F E MCP MQP MLP MCU MQU MLU SHC SHP'.split(' ').map(tipo => [tipo, 2]),
+    );
+    const casos = [
+      { total: 4, paginas: [4] },
+      { total: 8, paginas: [4, 4] },
+      { total: 12, paginas: [4, 4, 4] },
+      { total: 13, paginas: [4, 4, 4, 1] },
+      { total: 7, extenso: 4 },
+    ];
+    for (const { total, paginas, extenso } of casos) {
+      const clientes = Array.from({ length: total }, (_, i) => {
+        const numero = i + 1;
+        const fichaExtensa = numero === extenso;
+        return {
+          id: 'paginacion-' + numero,
+          nombre: 'PEDIDO-' + numero,
+          pedido: '2026-12-10',
+          entrega: '2026-12-17',
+          img: { url: expectedImage },
+          q: fichaExtensa ? { S: prendas, M: prendas, L: prendas } : { M: { C: 2, SM: 2, SHC: 2 } },
+          req: {
+            notas: (fichaExtensa ? 'Revisar la alineación antes del corte. '.repeat(70) : '') +
+              'CIERRE-' + numero,
+          },
+        };
+      });
+      const datos = JSON.stringify({ clientes });
+      await produccion.evaluate(`localStorage.setItem('montajes-sub', ${JSON.stringify(datos)})`);
+      await produccion.navigate();
+      await produccion.view('produccion');
+      await produccion.evaluate(`
+        document.addEventListener('load', event => {
+          const frame = event.target;
+          if (frame instanceof HTMLIFrameElement && frame.srcdoc) {
+            frame.contentWindow.print = () => {
+              window.hojaImpresa = frame.srcdoc;
+            };
+          }
+        }, true);
+      `);
+      await produccion.click('#prHoja');
+      const impresa = await produccion.wait('window.hojaImpresa');
+      await produccion.click('#dlHoja');
+      const archivo = await download('hoja-produccion-', carpeta);
+      const descargada = await readFile(archivo, 'utf8');
+      await rm(archivo);
+      for (const [salida, html] of [['imprimir', impresa], ['descargar', descargada]]) {
+        sheet = html;
+        const output = await page(contexto, '/hoja');
+        assert.equal(await output.evaluate("document.images.length"), total);
+        await output.wait("[...document.images].every(img => img.complete && img.naturalWidth > 0)");
+        const { data } = await output.command('Page.printToPDF', {
+          preferCSSPageSize: true, printBackground: true,
+        });
+        const pdf = join(carpeta, `${salida}-${extenso ? 'extenso' : total}.pdf`);
+        await writeFile(pdf, Buffer.from(data, 'base64'));
+        const info = execFileSync('pdfinfo', [pdf], { encoding: 'utf8' });
+        assert.match(info, /Page size:\s+612 x 792 pts \(letter\)/i);
+        const texto = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' });
+        const hojas = texto.split('\f');
+        assert.equal(hojas.pop(), '');
+        assert.equal(hojas.length, Number(info.match(/^Pages:\s+(\d+)$/m)?.[1]));
+        const ids = (hoja, prefijo) =>
+          [...hoja.matchAll(new RegExp(prefijo + '-(\\d+)\\b', 'g'))].map(m => Number(m[1]));
+        const pedidos = hojas.map(hoja => ids(hoja, 'PEDIDO'));
+        assert.deepEqual(pedidos.flat(), Array.from({ length: total }, (_, i) => i + 1));
+        assert.deepEqual(hojas.map(hoja => ids(hoja, 'CIERRE')), pedidos);
+        assert.ok(pedidos.every(pagina => pagina.length > 0), 'Página vacía');
+        assert.match(hojas[0], /Hoja de producción/i);
+        assert.ok(hojas.slice(1).every(hoja => !/Hoja de producción/i.test(hoja)));
+        if (paginas) assert.deepEqual(pedidos.map(pagina => pagina.length), paginas);
+        if (extenso) {
+          assert.deepEqual(pedidos[0], [1, 2, 3]);
+          const hoja = hojas[pedidos.findIndex(pagina => pagina.includes(extenso))];
+          assert.equal([...hoja.matchAll(/Revisar\s+la\s+alineación\s+antes\s+del\s+corte\./g)].length, 70);
+        }
+      }
+    }
+  });
+
   const pwaDownloads = await mkdtemp(join(dir, 'pwa-descargas-'));
   const pwaContext = await newContext(pwaDownloads);
   const key = name => `Montajes-Sublimacion:montajes-${name}`;

@@ -1,5 +1,11 @@
 # Bitácora
 
+## 2026-12-10 — Paginación de producción (I5)
+
+- Base 1.31.0 verificada en `origin/main` (`5ebb750`). La prueba reprodujo tres pedidos estándar en la primera página y uno en la segunda.
+- Se redujeron el relleno y las separaciones verticales en la impresión de la hoja. Se conserva la paginación dinámica en carta y el mismo diseño para **Imprimir** y **Descargar hoja**.
+- Los PDF confirmaron 4, 4+4, 4+4+4 y 4+4+4+1 pedidos por página. La ficha extensa conservó todas sus prendas e indicaciones en una página. Se añadió la comprobación a la suite de Chromium.
+
 ## 2026-11-25 — Integración local para la publicación
 
 - Se integró la PWA 1.31.0 en el historial saneado local. Se verificó de nuevo el respaldo con SHA-256 y una restauración. Se preparó la sustitución atómica de las ocho ramas con comparación de las referencias originales.
