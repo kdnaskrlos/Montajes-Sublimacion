@@ -1,7 +1,14 @@
 # Estado actual
-Fecha 2026-11-25. Versión 1.31.0 integrada en el `main` saneado local. En GitHub, `main` conserva 1.30.0 y el PR #7 sigue abierto.
+Fecha 2026-12-10. GitHub tiene la versión 1.31.0 en `main`, commit `5ebb750`. El repositorio es público y la PWA está disponible en GitHub Pages.
 
-## Preparación local de la publicación
+## I5 · Paginación de la hoja de producción
+
+- La corrección reduce el espacio vertical de los pedidos exclusivamente en impresión. Se conservan el formato carta, la cabecera, el tamaño de la imagen, la tipografía y los colores.
+- **Imprimir** y **Descargar hoja** usan el mismo diseño. El navegador determina los saltos según la altura de cada pedido y mantiene juntos los bloques que caben en una página. Si un pedido por sí solo supera el área imprimible, el navegador puede continuarlo en otra página.
+- Chromium 156 generó PDF carta para ambas salidas. Se obtuvieron 1, 2, 3 y 4 páginas con 4, 8, 12 y 13 pedidos estándar, respectivamente. Un pedido intercalado con 16 tipos de prenda en tres tallas y 70 frases de indicaciones pasó completo a la segunda página. Se revisaron visualmente la primera página de cuatro pedidos, la ficha extensa y la última página del caso de 13.
+- La rama `codex/i5-paginacion-hoja` queda para revisión antes de integrar o desplegar.
+
+## Historial de preparación de la publicación de 1.31.0
 
 - El propietario informó que activó la privacidad del correo y el bloqueo de pushes que lo exponen. Se confirmó otra vez el respaldo restaurando su bundle y verificando sus referencias y objetos. La integración local conserva los archivos de la PWA. La sustitución remota y la publicación siguen pendientes de autorización.
 
@@ -63,7 +70,7 @@ I0: entorno Codex configurado y batería de referencia ejecutada con datos ficti
 I1: guardado seguro de pedidos y lotes integrado en main, commit `db3fc4d`.
 I2: respaldos y restauración segura integrados en `main` en `2994984`.
 I3/I4: estabilización de cantidades, producción, historial y guardado local entre pestañas integrada en `de39965`.
-I5: revisión visual de impresión, experiencia móvil/escritorio y accesibilidad (medio).
+I5: paginación de la hoja de producción en revisión. Experiencia móvil/escritorio y accesibilidad pendientes.
 I6: mejoras funcionales según necesidades reales del usuario (medio). Evaluar IndexedDB para datos si límites/volumen lo justifican; no nube por defecto.
 
 ## Distribución de 1.29.0
@@ -97,4 +104,4 @@ I6: mejoras funcionales según necesidades reales del usuario (medio). Evaluar I
 
 ## Próxima acción
 
-Revisar la copia saneada y coordinar la limpieza en GitHub antes de autorizar la reescritura remota o el cambio de visibilidad. [PR #7](https://github.com/kdnaskrlos/Montajes-Sublimacion/pull/7).
+Revisar el PR de paginación de I5 antes de autorizar su integración y publicación.
