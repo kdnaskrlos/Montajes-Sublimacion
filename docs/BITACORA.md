@@ -1,5 +1,11 @@
 # Bitácora
 
+## 2026-12-13 — Resumen consolidado (1.31.1)
+
+- Base `b767eae` verificada en `origin/main`. GitHub Actions confirmó los trabajos de verificación y despliegue. Pages sirve 1.31.0.
+- Resumen calcula sus 16 columnas directamente de los pedidos actuales, por talla, con totales y sin edición. Comparte los encabezados y estilos de Pedidos. El CSV conserva su formato y los cálculos de producción conservan sus reglas.
+- Se añadió cobertura para cinco clientes ficticios, actualizaciones al editar y eliminar, totales, presentación adaptable y cantidades heredadas. Se verificó la compilación de Pages. La publicación de 1.31.1 queda pendiente de autorización.
+
 ## 2026-12-10 — Arranque de Chrome en CI
 
 - Base `4e3f303` tras integrar el PR #8. Los dos intentos en la imagen Ubuntu 26.04 `20261207.23` agotaron los 12 s de la primera operación CDP antes de ejecutar las comprobaciones.

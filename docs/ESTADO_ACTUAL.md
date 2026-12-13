@@ -1,5 +1,12 @@
 # Estado actual
-Fecha 2026-12-10. GitHub tiene la versión 1.31.0 en `main`, commit `4e3f303`. El repositorio es público y la PWA está disponible en GitHub Pages.
+Fecha 2026-12-13. GitHub Pages sirve la versión 1.31.0 desde `main` (`b767eae`). La versión 1.31.1 está en `codex/resumen-consolidado-v1.31.1`, para revisión. [Verificación y despliegue de 1.31.0](https://github.com/kdnaskrlos/Montajes-Sublimacion/actions/runs/48637594764).
+
+## Versión 1.31.1 · Resumen consolidado
+
+- Una tabla global de solo lectura suma los pedidos actuales por talla y categoría. Usa las 17 tallas, las 16 categorías y el orden de Pedidos. Las prendas completas, los pares, las unidades y las piezas sueltas conservan sus columnas.
+- La lógica de cantidades físicas y el CSV detallado siguen disponibles en sus flujos existentes. Resumen usa los datos ya normalizados por la aplicación. El formato del respaldo y la validación de ajustes antiguos se conservan.
+- La versión visible del HTML autónomo y de Pages es 1.31.1. El identificador de compilación de la PWA se genera a partir del contenido y se comparte entre el HTML y el service worker.
+- Validación con datos ficticios en Chromium 156. La suite conserva las 45 comprobaciones anteriores y añade dos para la consolidación y la presentación adaptable. Compilación con `node scripts/build-pages.mjs`. [Captura de escritorio](capturas/v1.31.1/resumen-escritorio.png) · [Captura móvil](capturas/v1.31.1/resumen-movil.png).
 
 ## I5 · Paginación de la hoja de producción
 
@@ -75,7 +82,7 @@ I0: entorno Codex configurado y batería de referencia ejecutada con datos ficti
 I1: guardado seguro de pedidos y lotes integrado en main, commit `db3fc4d`.
 I2: respaldos y restauración segura integrados en `main` en `2994984`.
 I3/I4: estabilización de cantidades, producción, historial y guardado local entre pestañas integrada en `de39965`.
-I5: paginación de la hoja de producción en revisión. Experiencia móvil/escritorio y accesibilidad pendientes.
+I5: paginación y estabilización de CI integradas en `main` en `b767eae`. Revisión general de accesibilidad pendiente.
 I6: mejoras funcionales según necesidades reales del usuario (medio). Evaluar IndexedDB para datos si límites/volumen lo justifican; no nube por defecto.
 
 ## Distribución de 1.29.0
@@ -109,4 +116,4 @@ I6: mejoras funcionales según necesidades reales del usuario (medio). Evaluar I
 
 ## Próxima acción
 
-Revisar el PR de estabilización de CI antes de autorizar su integración y publicación.
+Revisar el PR de Resumen consolidado. La integración en `main` y el despliegue de 1.31.1 requieren autorización expresa.
