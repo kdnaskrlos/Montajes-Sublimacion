@@ -185,7 +185,7 @@ async function download(prefix, carpeta = dir) {
 const imageReady = selector =>
   `[...document.querySelectorAll(${JSON.stringify(selector)})].some(img => img.complete && img.naturalWidth > 0)`;
 
-async function seedOrder(p) {
+async function seedOrder(p, storageKey = 'montajes-sub') {
   await p.evaluate(`{
     document.querySelector('#newName').value = 'CLIENTE FICTICIO I0';
     document.querySelector('#addForm').requestSubmit();
@@ -193,7 +193,7 @@ async function seedOrder(p) {
     input.value = '2';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }`);
-  await p.wait("JSON.parse(localStorage.getItem('montajes-sub'))?.clientes[0]?.q.M?.SM === 2");
+  await p.wait(`JSON.parse(localStorage.getItem(${JSON.stringify(storageKey)}))?.clientes[0]?.q.M?.SM === 2`);
 }
 
 async function saveLot(p, name, empty = true) {
@@ -225,6 +225,8 @@ const editCell = (id, value) => `{
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }`;
 const editQuantity = value => editCell('c-M-SM', value);
+const resumenCelda = (talla, categoria) =>
+  `document.querySelector('#grid-resumen [data-t="${talla}"] [data-k="${categoria}"]').textContent`;
 const beforeUnload = "window.dispatchEvent(new Event('beforeunload', { cancelable: true }))";
 
 async function blockWrite(p, key) {
@@ -1053,7 +1055,8 @@ try {
     }`);
     assert.equal(await p.evaluate(`${control}.value`), '2');
     await p.evaluate(editQuantity(4));
-    assert.equal(await p.evaluate("document.querySelector('#v-resumen .rt tfoot td:last-child').textContent"), '8');
+    assert.equal(await p.evaluate(resumenCelda('M', 'SM')), '4');
+    assert.equal(await p.evaluate("document.querySelector('#grid-resumen tfoot [data-k=SM]').textContent"), '4');
     assert.equal(await p.evaluate("document.querySelector('#v-produccion .tot b').textContent"), '8');
     await p.wait(`${orderQuantity} === 4`);
     await p.navigate();
@@ -1070,11 +1073,10 @@ try {
     const total = () => p.evaluate("document.querySelector('#v-produccion .tot b').textContent");
     assert.equal(await total(), '20');
     await p.view('resumen');
-    assert.deepEqual(await p.evaluate(`[
-      document.querySelector('#tlt [data-talla=M] [data-rcol=MCp] .pv').textContent,
-      document.querySelector('#tlt [data-talla=M] [data-rcol=MLp] .pv').textContent,
-      document.querySelector('#tlt [data-talla=L] [data-rcol=MQp] .pv').textContent
-    ]`), ['1+4', '0+2', '0+3']);
+    for (const [talla, categoria, cantidad] of [
+      ['M', 'MCP', '1'], ['M', 'MCU', '4'], ['M', 'MLP', ''], ['M', 'MLU', '2'],
+      ['L', 'MQP', ''], ['L', 'MQU', '3'], ['M', 'SHC', '2'], ['L', 'SHP', '1'],
+    ]) assert.equal(await p.evaluate(resumenCelda(talla, categoria)), cantidad);
     await p.wait(`${stored('montajes-sub')}?.clientes[0]?.q.L?.SHP === 1`);
     await p.navigate();
     assert.equal(await total(), '20');
@@ -1165,7 +1167,8 @@ try {
       campo.dispatchEvent(new Event('change', { bubbles: true }));
     }`);
     assert.equal(await p.evaluate("document.querySelector('#v-produccion .pcard h2').textContent"), 'PEDIDO EDITABLE');
-    assert.match(await p.evaluate("document.querySelector('#v-resumen').textContent"), /PEDIDO EDITABLE/);
+    assert.doesNotMatch(await p.evaluate("document.querySelector('#v-resumen').textContent"), /PEDIDO EDITABLE/);
+    assert.equal(await p.evaluate(resumenCelda('M', 'SM')), '9');
     await p.wait(`${orderQuantity} === 9 && ${stored('montajes-sub')}.loteActivo === null`);
     assert.deepEqual(await lotes(), guardados);
   });
@@ -1257,14 +1260,10 @@ try {
     assert.equal(await p.evaluate("document.querySelector('.tile.dark .num').textContent"), '34');
     const piezas = [5, 5, 2, 2, 5, 5, 5, 2, 3];
     await p.view('resumen');
-    assert.deepEqual(await p.evaluate(`[...document.querySelector('#v-resumen .rt').tBodies[0].rows[0].cells]
-      .slice(1).map(td => Number(td.textContent))`), [...piezas, 34]);
-    assert.deepEqual(await p.evaluate(`['CLQ','MCp','MLp','MQp','MQLp'].map(k =>
-      document.querySelector('#tlt [data-talla="5XL"] [data-rcol='+k+'] .pv').textContent)`),
-    ['2', '2+1', '2+1', '2+1', '1']);
-    await p.click('#tlt [data-talla="5XL"]');
-    assert.equal(await p.evaluate("document.querySelector('#mt').textContent"), 'Talla 5XL');
-    await p.click('#rs-no');
+    assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('#grid-resumen [data-t="5XL"] td')]
+      .map(td => Number(td.textContent))`), categorias130.map(() => 1));
+    await p.click('#grid-resumen [data-t="5XL"] th');
+    assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
     await p.click('#exportar');
     const csv = await readFile(await download('montajes-', carpeta), 'utf8');
     const [cabecera, fila] = csv.trim().split('\n').map(line => line.split(';'));
@@ -1341,6 +1340,13 @@ try {
     await p.click('[data-pick="pedido-b"]');
     assert.deepEqual(await p.evaluate(`['MCU','MQU','MLU','SHP','SHC'].map(k =>
       document.querySelector('#c-L-'+k).value)`), ['4', '3', '2', '5', '']);
+    await p.view('resumen');
+    for (const [talla, categoria, cantidad] of [
+      ['M', 'MCP', '2'], ['M', 'MQP', '1'], ['M', 'MLP', '1'], ['M', 'MCU', ''],
+      ['M', 'SHP', '9'], ['M', 'SHC', ''], ['L', 'MCU', '4'], ['L', 'MQU', '3'],
+      ['L', 'MLU', '2'], ['L', 'MCP', ''], ['L', 'SHP', '5'], ['L', 'SHC', ''],
+    ]) assert.equal(await p.evaluate(resumenCelda(talla, categoria)), cantidad);
+    assert.equal(await p.evaluate("document.querySelector('#grid-resumen tfoot [data-k=SHP]').textContent"), '14');
     await p.view('historial');
     assert.equal(await p.evaluate("document.querySelector('.lote .stats span:last-child b').textContent"), '37');
     await p.click('[data-la=cargar]');
@@ -1354,6 +1360,108 @@ try {
     await p.navigate();
     assert.equal(await p.evaluate("document.querySelector('.tile.dark .num').textContent"), '39');
     assert.equal(await p.evaluate("document.querySelector('.lote .stats span:last-child b').textContent"), '37');
+  });
+
+  await check('1.31.1 · Resumen global por talla y categoría con altas, ediciones y bajas', async () => {
+    const p = await page(await newContext());
+    const matriz = () => p.evaluate(`[...document.querySelector('#grid-resumen').tBodies[0].rows]
+      .map(row => [row.dataset.t, [...row.querySelectorAll('td')].map(td => Number(td.textContent))])`);
+    const totales = () => p.evaluate(`[...document.querySelectorAll('#grid-resumen tfoot td')]
+      .map(td => Number(td.textContent))`);
+    const tallas = ['2', '4', '6', '8', '10', '12', '14', '16', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+    const categorias = categorias130.map(([k]) => k);
+    const esperadas = (cantidades = {}) => categorias.map(k => cantidades[k] || 0);
+    const porTalla = {
+      6: { C: 15, L: 2, MCP: 2, MCU: 4, SHC: 4, SHP: 3 },
+      8: { C: 2, CH: 1, CHL: 1, FE: 3, SM: 2, F: 1, E: 2, MQP: 1, MQU: 3, MLP: 3, MLU: 2 },
+    };
+
+    assert.deepEqual(await matriz(), tallas.map(t => [t, esperadas()]));
+    assert.deepEqual(await totales(), esperadas());
+    for (let i = 1; i <= 5; i++) {
+      await p.evaluate(`{
+        document.querySelector('#newName').value = 'CLIENTE FICTICIO ${i}';
+        document.querySelector('#addForm').requestSubmit();
+      }`);
+      await p.evaluate(editCell('c-6-C', 3));
+      assert.equal(await p.evaluate(resumenCelda('6', 'C')), String(i * 3));
+    }
+    await p.evaluate(Object.entries(porTalla[6]).filter(([k]) => k !== 'C')
+      .map(([k, cantidad]) => editCell('c-6-' + k, cantidad)).join('') +
+      Object.entries(porTalla[8]).map(([k, cantidad]) => editCell('c-8-' + k, cantidad)).join(''));
+    await p.view('resumen');
+    assert.deepEqual(await matriz(), tallas.map(t => [t, esperadas(porTalla[t])]));
+    assert.deepEqual(await totales(), [17, 2, 3, 1, 1, 2, 1, 2, 2, 1, 3, 4, 3, 2, 4, 3]);
+    assert.equal(await p.evaluate("document.querySelectorAll('#v-resumen table').length"), 1);
+    assert.doesNotMatch(await p.evaluate("document.querySelector('#v-resumen').textContent"), /CLIENTE FICTICIO/);
+    assert.equal(await p.evaluate("document.querySelector('.tile.dark .num').textContent"), '129');
+
+    await p.view('pedidos');
+    await p.evaluate(editCell('c-6-C', 5));
+    assert.equal(await p.evaluate(resumenCelda('6', 'C')), '17');
+    assert.equal((await totales())[0], 19);
+    await p.click('.citem:first-child [data-del]');
+    await p.click('.citem:first-child [data-dely]');
+    await p.view('resumen');
+    assert.equal(await p.evaluate(resumenCelda('6', 'C')), '14');
+    assert.equal((await totales())[0], 16);
+    assert.equal(await p.evaluate(resumenCelda('8', 'C')), '2');
+    assert.equal(await p.evaluate("document.querySelector('.tile.dark .num').textContent"), '125');
+    await p.wait(`${stored('montajes-sub')}?.clientes.length === 4 && document.querySelector('#save.ok')`);
+  });
+
+  await check('1.31.1 · Tabla de solo lectura con encabezados de Pedidos y desplazamiento adaptable', async () => {
+    const p = await page(await newContext(), pagesPath);
+    await seedOrder(p, 'Montajes-Sublimacion:montajes-sub');
+    assert.equal(await p.evaluate("document.querySelector('.ver').textContent"), 'v1.31.1');
+    assert.equal(await p.evaluate(`(async () => {
+      const html = document.querySelector('meta[name=montajes-pwa]').content;
+      const sw = await fetch('./sw.js').then(r => r.text());
+      return sw.includes(html);
+    })()`), true);
+    await p.evaluate("document.fonts.ready.then(() => true)");
+    for (const { width, height, mobile } of [
+      { width: 1800, height: 1100, mobile: false },
+      { width: 390, height: 844, mobile: true },
+    ]) {
+      await p.command('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 });
+      const columnas = id => p.evaluate(`[...document.querySelectorAll('#${id} thead th[data-col]')].map(th => [
+        th.dataset.col, th.querySelector('.t').textContent, th.querySelector('.s').textContent,
+        th.querySelector('svg').outerHTML, th.offsetWidth
+      ])`);
+      await p.view('pedidos');
+      const pedidos = await columnas('grid');
+      const anchoMinimo = await p.evaluate("getComputedStyle(document.querySelector('#grid')).minWidth");
+      const altoFila = await p.evaluate("document.querySelector('#grid tbody tr').offsetHeight");
+      await p.view('resumen');
+      const resumen = await columnas('grid-resumen');
+      assert.deepEqual(resumen.map(col => col.slice(0, 4)), pedidos.map(col => col.slice(0, 4)));
+      assert.ok(resumen.every(col => col[4] === resumen[0][4]));
+      assert.equal(await p.evaluate("getComputedStyle(document.querySelector('#grid-resumen')).minWidth"), anchoMinimo);
+      assert.equal(await p.evaluate(`[...document.querySelector('#grid-resumen').tBodies[0].rows]
+        .every(row => row.offsetHeight === ${altoFila})`), true);
+      assert.equal(await p.evaluate(`document.querySelector('#grid-resumen').querySelector(
+        'button, input, select, textarea, a, [contenteditable], .drag, .fill')`), null);
+      const layout = await p.evaluate(`(() => {
+        const table = document.querySelector('#grid-resumen');
+        const wrap = table.parentElement;
+        const talla = table.tHead.rows[0].cells[0];
+        const left = talla.getBoundingClientRect().left;
+        wrap.scrollLeft = wrap.scrollWidth;
+        return {
+          pageWidth: document.documentElement.clientWidth,
+          contentWidth: document.documentElement.scrollWidth,
+          scroll: wrap.scrollLeft,
+          sticky: Math.abs(left - talla.getBoundingClientRect().left) < 1,
+          lastColumn: table.tHead.rows[0].cells[16].getBoundingClientRect().right <= wrap.getBoundingClientRect().right,
+        };
+      })()`);
+      assert.equal(layout.pageWidth, width);
+      assert.equal(layout.contentWidth, width);
+      assert.equal(layout.scroll > 0, mobile);
+      assert.equal(layout.sticky, true);
+      assert.equal(layout.lastColumn, true);
+    }
   });
 
   await check('I3/I4 · Imágenes, respaldo y PDF con indicaciones completas', async () => {

@@ -1,6 +1,6 @@
 # Montajes Sublimación
 
-Aplicación para organizar pedidos, montajes, piezas a imprimir y hojas de corte y costura. Versión 1.31.0.
+Aplicación para organizar pedidos, montajes, piezas a imprimir y hojas de corte y costura. Versión 1.31.1.
 
 ## Uso
 

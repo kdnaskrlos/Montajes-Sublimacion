@@ -1,4 +1,4 @@
-# Regresión de I0 a 1.31.0
+# Regresión de I0 a 1.31.1
 
 Desde la raíz del repositorio, con Node.js 22 o superior, Chromium y las herramientas `pdftotext` y `pdfinfo` (Poppler) disponibles:
 
@@ -8,7 +8,7 @@ node tests/i0.mjs
 
 Si el ejecutable se llama distinto, indica su ruta con `CHROMIUM`. En la instancia aislada de Codex donde Chromium no pudo iniciar su sandbox interno, el comando verificado fue `node tests/i0.mjs --no-sandbox`. Usa ese argumento solo dentro de un entorno de pruebas aislado.
 
-GitHub Actions ejecuta las 45 pruebas con Google Chrome en Ubuntu 24.04 y registra las versiones del navegador y Node. El script abre CDP mediante un WebSocket de loopback, con un puerto efímero y un perfil temporal. Espera hasta 45 s a que Chrome anuncie su endpoint y se abra la conexión. Luego comprueba `Browser.getVersion` antes de crear el primer contexto. Cada comando CDP conserva el límite de 12 s. Un fallo de ejecución, salida de Chrome o cierre de la conexión se informa en cuanto se detecta.
+GitHub Actions ejecuta las 47 pruebas con Google Chrome en Ubuntu 24.04 y registra las versiones del navegador y Node. El script abre CDP mediante un WebSocket de loopback, con un puerto efímero y un perfil temporal. Espera hasta 45 s a que Chrome anuncie su endpoint y se abra la conexión. Luego comprueba `Browser.getVersion` antes de crear el primer contexto. Cada comando CDP conserva el límite de 12 s. Un fallo de ejecución, salida de Chrome o cierre de la conexión se informa en cuanto se detecta.
 
 La prueba sirve el HTML de la rama en un puerto efímero de loopback, bloquea las fuentes remotas y usa perfiles temporales. Crea un SVG y pedidos ficticios, comprueba el almacenamiento, maneja las descargas del navegador e importa el respaldo en un contexto limpio. Los archivos y perfiles temporales se eliminan al terminar.
 
@@ -27,3 +27,5 @@ La versión 1.30.0 adapta las comprobaciones de unidades a las columnas independ
 La versión 1.31.0 conserva esas 38 comprobaciones y añade seis para la PWA. Sirve la compilación de Pages en `/Montajes-Sublimacion/` y comprueba los criterios de instalación y los iconos en un perfil normal de Chromium. Simula la llamada al aviso de instalación y la pérdida de conexión con el servidor. Verifica la descarga del HTML, la fuente local, el respaldo formato 1 en ambas direcciones y el aislamiento de datos y caché. Compila una segunda versión para probar un despliegue con archivos mezclados, los errores de cuota, los formularios pendientes y la conservación de un borrador en otra pestaña durante la actualización. La instalación desde el diálogo del sistema requiere un navegador con interfaz gráfica.
 
 I5 añade una comprobación de paginación en carta. Genera PDF a partir del HTML del iframe de **Imprimir** y del archivo de **Descargar hoja**. Verifica las distribuciones de 4, 8, 12 y 13 pedidos estándar con imagen, además de un pedido intercalado con 16 tipos de prenda e indicaciones extensas. Comprueba el orden, la cabecera en la primera página y que el inicio y el cierre de cada pedido aparezcan juntos.
+
+La versión 1.31.1 conserva las 45 comprobaciones de la base y añade dos para Resumen. Cubre la suma de pedidos ficticios en las 17 tallas y 16 categorías, los totales, las altas, ediciones y bajas, los encabezados compartidos y el desplazamiento de la tabla a 1800 y 390 px. Las pruebas existentes comprueban también la lectura de datos heredados en Resumen y conservan las verificaciones de piezas físicas, CSV, respaldo, impresión y paginación.
