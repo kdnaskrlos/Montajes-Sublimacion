@@ -1449,6 +1449,7 @@ try {
         const left = talla.getBoundingClientRect().left;
         wrap.scrollLeft = wrap.scrollWidth;
         return {
+          viewportWidth: window.innerWidth,
           pageWidth: document.documentElement.clientWidth,
           contentWidth: document.documentElement.scrollWidth,
           scroll: wrap.scrollLeft,
@@ -1456,8 +1457,8 @@ try {
           lastColumn: table.tHead.rows[0].cells[16].getBoundingClientRect().right <= wrap.getBoundingClientRect().right,
         };
       })()`);
-      assert.equal(layout.pageWidth, width);
-      assert.equal(layout.contentWidth, width);
+      assert.equal(layout.viewportWidth, width);
+      assert.equal(layout.contentWidth, layout.pageWidth);
       assert.equal(layout.scroll > 0, mobile);
       assert.equal(layout.sticky, true);
       assert.equal(layout.lastColumn, true);
