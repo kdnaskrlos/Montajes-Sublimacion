@@ -1859,16 +1859,20 @@ try {
       })()`), sizes);
     }
     assert.ok(manifest.icons.some(icon => icon.sizes === '512x512' && icon.purpose === 'maskable'));
-    await installation.evaluate(`{
+    // El aviso nativo puede llegar entre comandos CDP y reemplazar el evento simulado.
+    const simulacion = await installation.evaluate(`(() => {
+      const boton = document.querySelector('#pwaInstalar');
       const event = new Event('beforeinstallprompt', { cancelable: true });
-      event.prompt = async () => { window.promptInvocado = true; };
+      let invocado = false;
+      event.prompt = async () => { invocado = true; };
       window.dispatchEvent(event);
-    }`);
-    await installation.wait('!document.querySelector("#pwaInstalar").hidden');
-    await installation.click('#pwaInstalar');
-    assert.equal(await installation.evaluate('window.promptInvocado && document.querySelector("#pwaInstalar").hidden'), true);
-    await installation.evaluate('window.dispatchEvent(new Event("appinstalled"))');
-    assert.equal(await installation.evaluate('document.querySelector("#pwaInstalar").hidden'), true);
+      const visible = !boton.hidden;
+      boton.click();
+      const ocultoTrasPulsar = boton.hidden;
+      window.dispatchEvent(new Event('appinstalled'));
+      return { visible, invocado, ocultoTrasPulsar, ocultoTrasInstalar: boton.hidden };
+    })()`);
+    assert.deepEqual(simulacion, { visible: true, invocado: true, ocultoTrasPulsar: true, ocultoTrasInstalar: true });
   });
 
   await check('PWA · Recarga, fuente e HTML descargable sin red', async () => {

@@ -4,7 +4,7 @@
 
 - Base `f7d0b2a` verificada en `origin/main`. Se recuperó la interacción de `b767eae` para la tabla consolidada de 16 categorías, con guardado y restablecimiento del orden propio de Resumen.
 - Se recuperó la consulta por talla y el acceso al pedido del cliente con cantidades de las categorías originales. El respaldo conserva el formato 1.
-- Pasaron las 55 comprobaciones de Chromium y la compilación de la PWA. Se prepararon capturas con datos ficticios en escritorio y móvil.
+- Pasaron las 55 comprobaciones de Chromium y la compilación de la PWA. Se prepararon capturas con datos ficticios en escritorio y móvil. En Chrome de CI se hizo determinista la simulación del aviso de instalación para evitar que un aviso nativo intercale la pulsación. Se conservan las aserciones de instalación.
 
 ## 2026-12-13 — Resumen consolidado (1.31.1)
 
