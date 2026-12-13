@@ -1,5 +1,11 @@
 # Bitácora
 
+## 1.31.2 · Resumen interactivo
+
+- Base `f7d0b2a` verificada en `origin/main`. Se recuperó la interacción de `b767eae` para la tabla consolidada de 16 categorías, con guardado y restablecimiento del orden propio de Resumen.
+- Se recuperó la consulta por talla y el acceso al pedido del cliente con cantidades de las categorías originales. El respaldo conserva el formato 1.
+- Pasaron las 55 comprobaciones de Chromium y la compilación de la PWA. Se prepararon capturas con datos ficticios en escritorio y móvil.
+
 ## 2026-12-13 — Resumen consolidado (1.31.1)
 
 - Base `b767eae` verificada en `origin/main`. GitHub Actions confirmó los trabajos de verificación y despliegue. Pages sirve 1.31.0.
