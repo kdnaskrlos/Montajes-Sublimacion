@@ -334,6 +334,70 @@ async function rechazarI2(p, obj, mensaje) {
   assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
 }
 
+const encabezadoResumen = k => `#grid-resumen thead th[data-col=${k}]`;
+const columnasResumen = (p, selector = '#grid-resumen') => p.evaluate(
+  `[...document.querySelectorAll('${selector} thead th[data-col]')].map(th => th.dataset.col)`,
+);
+const detalleResumen = p => p.evaluate(`[...document.querySelectorAll('#modal .tcli tbody tr')]
+  .map(row => [...row.cells].map(celda => celda.textContent))`);
+
+async function abrirResumenInteraccion(ajustes = {}) {
+  const p = await page(await newContext());
+  const datos = {
+    ajustes,
+    clientes: [
+      { id: 'alfa', nombre: 'CLIENTE FICTICIO ALFA', q: { 2: { C: 2, CH: 3, MCP: 1 } } },
+      { id: 'beta', nombre: 'CLIENTE FICTICIO BETA', q: { 2: { MCU: 4, SHP: 2 } } },
+      { id: 'gamma', nombre: 'CLIENTE FICTICIO GAMMA', q: { 4: { C: 9 } } },
+    ],
+  };
+  await p.evaluate(`localStorage.setItem('montajes-sub', ${JSON.stringify(JSON.stringify(datos))})`);
+  await p.navigate();
+  await p.command('Emulation.setDeviceMetricsOverride', { width: 1800, height: 1100, mobile: false, deviceScaleFactor: 1 });
+  await p.view('resumen');
+  return p;
+}
+
+function punto(p, selector, fraccion = 0.5) {
+  return p.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) throw Error('Elemento de la prueba ausente');
+    const r = el.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width * ${fraccion}), y: Math.round(r.top + r.height / 2) };
+  })()`);
+}
+
+async function pulsarRaton(p, punto) {
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await p.command('Input.dispatchMouseEvent', { type, ...punto, button: 'left', clickCount: 1 });
+  }
+}
+
+async function arrastrarRaton(p, inicio, fin, comprobar = async () => {}) {
+  await p.command('Input.dispatchMouseEvent', { type: 'mousePressed', ...inicio, button: 'left', buttons: 1, clickCount: 1 });
+  await p.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...fin, buttons: 1 });
+  await comprobar();
+  await p.command('Input.dispatchMouseEvent', { type: 'mouseReleased', ...fin, button: 'left', clickCount: 1 });
+}
+
+async function moverResumen(p, origen, despues) {
+  await arrastrarRaton(p, await punto(p, encabezadoResumen(origen)), await punto(p, encabezadoResumen(despues), 0.8));
+  await p.wait("!document.querySelector('#grid-resumen .colift')");
+}
+
+async function deslizarTacto(p, inicio, fin) {
+  await p.command('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [inicio] });
+  if (fin) {
+    for (const fraccion of [0.25, 0.5, 0.75, 1]) {
+      const x = inicio.x + (fin.x - inicio.x) * fraccion;
+      const y = inicio.y + (fin.y - inicio.y) * fraccion;
+      await p.command('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    }
+  }
+  await p.command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+
 try {
   await connectChrome();
   const { product } = await send('Browser.getVersion');
@@ -1262,8 +1326,9 @@ try {
     await p.view('resumen');
     assert.deepEqual(await p.evaluate(`[...document.querySelectorAll('#grid-resumen [data-t="5XL"] td')]
       .map(td => Number(td.textContent))`), categorias130.map(() => 1));
-    await p.click('#grid-resumen [data-t="5XL"] th');
-    assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
+    await p.click('#grid-resumen [data-t="5XL"] button');
+    assert.equal(await p.evaluate("document.querySelector('#mt').textContent"), 'Talla 5XL');
+    await p.click('#rs-no');
     await p.click('#exportar');
     const csv = await readFile(await download('montajes-', carpeta), 'utf8');
     const [cabecera, fila] = csv.trim().split('\n').map(line => line.split(';'));
@@ -1413,7 +1478,7 @@ try {
   await check('1.31.1 · Tabla de solo lectura con encabezados de Pedidos y desplazamiento adaptable', async () => {
     const p = await page(await newContext(), pagesPath);
     await seedOrder(p, 'Montajes-Sublimacion:montajes-sub');
-    assert.equal(await p.evaluate("document.querySelector('.ver').textContent"), 'v1.31.1');
+    assert.equal(await p.evaluate("document.querySelector('.ver').textContent"), 'v1.31.2');
     assert.equal(await p.evaluate(`(async () => {
       const html = document.querySelector('meta[name=montajes-pwa]').content;
       const sw = await fetch('./sw.js').then(r => r.text());
@@ -1441,7 +1506,7 @@ try {
       assert.equal(await p.evaluate(`[...document.querySelector('#grid-resumen').tBodies[0].rows]
         .every(row => row.offsetHeight === ${altoFila})`), true);
       assert.equal(await p.evaluate(`document.querySelector('#grid-resumen').querySelector(
-        'button, input, select, textarea, a, [contenteditable], .drag, .fill')`), null);
+        'input, select, textarea, [contenteditable], .fill')`), null);
       const layout = await p.evaluate(`(() => {
         const table = document.querySelector('#grid-resumen');
         const wrap = table.parentElement;
@@ -1463,6 +1528,164 @@ try {
       assert.equal(layout.sticky, true);
       assert.equal(layout.lastColumn, true);
     }
+  });
+
+  await check('1.31.2 · Arrastre animado de las 16 columnas con Talla fija', async () => {
+    const p = await abrirResumenInteraccion();
+    const esperado = categorias130.map(([k]) => k);
+    for (let i = 0; i < esperado.length; i++) {
+      const primera = esperado.shift();
+      const destino = await punto(p, encabezadoResumen(esperado.at(-1)), 0.8);
+      await arrastrarRaton(p, await punto(p, encabezadoResumen(primera)), destino, async () => {
+        assert.equal(await p.evaluate("document.querySelectorAll('#grid-resumen .colift').length"), 19);
+        assert.equal(await p.evaluate("document.body.classList.contains('arrastrando')"), true);
+      });
+      esperado.push(primera);
+      assert.deepEqual(await columnasResumen(p), esperado);
+      assert.equal(await p.evaluate("document.querySelector('#grid-resumen thead tr').cells[0].textContent"), 'Talla');
+      assert.equal(await p.evaluate(`[...document.querySelector('#grid-resumen').rows].slice(1).every(row =>
+        [...row.cells].slice(1).map(td => td.dataset.k).join() === '${esperado.join()}')`), true);
+      await p.wait("!document.querySelector('#grid-resumen .colift')");
+    }
+  });
+
+  await check('1.31.2 · Orden persistente e independiente de Pedidos', async () => {
+    const p = await abrirResumenInteraccion();
+    const base = categorias130.map(([k]) => k);
+    await moverResumen(p, 'C', 'L');
+    const personalizado = ['L', 'C', ...base.slice(2)];
+    await p.wait(`${stored('montajes-sub')}?.ajustes?.ordenResumen?.[0] === 'L' && document.querySelector('#save.ok')`);
+    await p.navigate();
+    await p.view('resumen');
+    assert.deepEqual(await columnasResumen(p), personalizado);
+    await p.view('pedidos');
+    assert.deepEqual(await columnasResumen(p, '#grid'), base);
+    await arrastrarRaton(p, await punto(p, '#grid th[data-col=SM] .drag'),
+      await punto(p, '#grid th[data-col=C]', 0.2));
+    assert.deepEqual(await columnasResumen(p, '#grid'), ['SM', ...base.filter(k => k !== 'SM')]);
+    await p.view('resumen');
+    assert.deepEqual(await columnasResumen(p), personalizado);
+  });
+
+  await check('1.31.2 · Restablecer únicamente el orden de Resumen', async () => {
+    const p = await abrirResumenInteraccion({ orden: ['L', 'C'] });
+    const pedidos = await columnasResumen(p, '#grid');
+    await moverResumen(p, 'L', 'FE');
+    assert.equal(await p.evaluate("document.querySelector('#resReset').hidden"), false);
+    await p.click('#resReset');
+    const base = categorias130.map(([k]) => k);
+    assert.deepEqual(await columnasResumen(p), base);
+    assert.equal(await p.evaluate("document.querySelector('#resReset').hidden"), true);
+    await p.wait(`${stored('montajes-sub')}?.ajustes?.ordenResumen === null && document.querySelector('#save.ok')`);
+    await p.navigate();
+    await p.view('resumen');
+    assert.deepEqual(await columnasResumen(p), base);
+    assert.deepEqual(await columnasResumen(p, '#grid'), pedidos);
+  });
+
+  await check('1.31.2 · Ajustes locales y respaldos formato 1 de versiones anteriores', async () => {
+    const ordenResumen = ['SHp', 'MQp', 'CL', 'CLQ', 'MQLp', 'SH', 'E', 'E', 'F', 'MCp', 'MLp'];
+    const orden = ['SHP', 'SHC'];
+    const esperado = ['SHP', 'MQP', 'MQU', 'C', 'L', 'FE', 'SM', 'CH', 'CHL', 'SHC', 'E', 'F', 'MCP', 'MCU', 'MLP', 'MLU'];
+    const p = await abrirResumenInteraccion({ ordenResumen, orden });
+    assert.deepEqual(await columnasResumen(p), esperado);
+    assert.deepEqual(await p.evaluate(`${stored('montajes-sub')}.ajustes.ordenResumen`), ordenResumen);
+    const carpetaResumen = await mkdtemp(join(dir, 'resumen-'));
+    const limpio = await page(await newContext(carpetaResumen));
+    await importarI2(limpio, respaldoI2(o => Object.assign(o.datos.ajustes, { ordenResumen, orden })));
+    await limpio.view('resumen');
+    assert.deepEqual(await columnasResumen(limpio), esperado);
+    assert.equal(await limpio.evaluate(resumenCelda('M', 'SM')), '4');
+    assert.deepEqual(await limpio.evaluate(`${stored('montajes-sub')}.ajustes.orden`), orden);
+    await limpio.click('#resReset');
+    await moverResumen(limpio, 'C', 'L');
+    await limpio.wait("document.querySelector('#save.ok')");
+    await limpio.view('historial');
+    await limpio.click('#resExp');
+    const archivo = JSON.parse(await readFile(await download('respaldo-montajes-', carpetaResumen), 'utf8'));
+    assert.equal(archivo.formato, 1);
+    const restaurado = await page(await newContext());
+    await importarI2(restaurado, archivo);
+    await restaurado.view('resumen');
+    assert.deepEqual(await columnasResumen(restaurado), await columnasResumen(limpio));
+  });
+
+  await check('1.31.2 · Consulta por talla y cantidades originales por cliente', async () => {
+    const p = await abrirResumenInteraccion({ ordenResumen: ['SHP', 'CH', 'C', 'MCP', 'MCU'] });
+    await pulsarRaton(p, await punto(p, '#grid-resumen [data-t="2"] [data-k=CH]'));
+    assert.equal(await p.evaluate("document.querySelector('#mt').textContent"), 'Talla 2');
+    assert.equal(await p.evaluate("document.activeElement.id"), 'rs-no');
+    assert.deepEqual(await columnasResumen(p, '#modal'), ['SHP', 'CH', 'C', 'MCP', 'MCU']);
+    assert.deepEqual(await detalleResumen(p), [
+      ['CLIENTE FICTICIO ALFA', '—', '3', '2', '1', '—'],
+      ['CLIENTE FICTICIO BETA', '2', '—', '—', '—', '4'],
+    ]);
+    await p.click('#rs-no');
+    assert.equal(await p.evaluate("document.activeElement.closest('tr').dataset.t"), '2');
+    await p.click('#grid-resumen [data-t="4"] button');
+    assert.deepEqual(await columnasResumen(p, '#modal'), ['C']);
+    assert.deepEqual(await detalleResumen(p), [['CLIENTE FICTICIO GAMMA', '9']]);
+    await p.click('#rs-no');
+    await p.click('#grid-resumen [data-t="6"] button');
+    assert.match(await p.evaluate("document.querySelector('#modal').textContent"), /Sin clientes/);
+  });
+
+  await check('1.31.2 · Abrir el pedido desde el cliente seleccionado', async () => {
+    const p = await abrirResumenInteraccion();
+    await p.click('#grid-resumen [data-t="2"] button');
+    await pulsarRaton(p, await punto(p, '#modal [data-abrir=beta] button'));
+    assert.equal(await p.evaluate("location.hash"), '#pedidos');
+    assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
+    assert.equal(await p.evaluate("document.querySelector('#f-nombre').value"), 'CLIENTE FICTICIO BETA');
+    assert.equal(await p.evaluate("document.querySelector('#c-2-MCU').value"), '4');
+  });
+
+  await check('1.31.2 · El arrastre y un gesto sobre la fila no abren el detalle', async () => {
+    const p = await abrirResumenInteraccion();
+    const cabecera = await punto(p, encabezadoResumen('C'));
+    const fila = await punto(p, '#grid-resumen [data-t="2"] [data-k=C]');
+    await arrastrarRaton(p, cabecera, fila);
+    assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
+    await arrastrarRaton(p, fila, { x: fila.x + 24, y: fila.y });
+    assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
+    await pulsarRaton(p, fila);
+    assert.equal(await p.evaluate("document.querySelector('#mt').textContent"), 'Talla 2');
+  });
+
+  await check('1.31.2 · Arrastre táctil, desplazamiento y consulta en móvil', async () => {
+    const p = await abrirResumenInteraccion();
+    await p.command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
+    await p.command('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await p.evaluate("document.querySelector('#titulo-resumen').scrollIntoView({ block: 'start' })");
+    const icono = await punto(p, encabezadoResumen('C') + ' .drag');
+    const destino = await punto(p, encabezadoResumen('L'), 0.8);
+    await deslizarTacto(p, icono, { x: destino.x, y: icono.y });
+    assert.deepEqual((await columnasResumen(p)).slice(0, 2), ['L', 'C']);
+    assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
+    await p.wait("!document.querySelector('#grid-resumen .colift')");
+    const fila = await punto(p, '#grid-resumen [data-t="2"] [data-k=C]');
+    await deslizarTacto(p, fila, { x: fila.x - 120, y: fila.y });
+    const scroll = "document.querySelector('#grid-resumen').parentElement.scrollLeft";
+    await p.wait(scroll + ' > 0');
+    await p.evaluate(`new Promise(resolve => {
+      const wrap = document.querySelector('#grid-resumen').parentElement;
+      let anterior = -1, quieto = 0;
+      function comprobar() {
+        quieto = anterior === wrap.scrollLeft ? quieto + 1 : 0;
+        anterior = wrap.scrollLeft;
+        if (quieto >= 4) resolve(true); else requestAnimationFrame(comprobar);
+      }
+      requestAnimationFrame(comprobar);
+    })`);
+    assert.equal(await p.evaluate("document.querySelector('#modal').hidden"), true);
+    await deslizarTacto(p, await punto(p, '#grid-resumen [data-t="2"] button'));
+    assert.equal(await p.evaluate("document.querySelector('#mt').textContent"), 'Talla 2');
+    assert.equal(await p.evaluate(`(() => {
+      const wrap = document.querySelector('#modal .gridwrap');
+      return wrap.scrollWidth > wrap.clientWidth && wrap.getBoundingClientRect().right <= innerWidth;
+    })()`), true);
+    await deslizarTacto(p, await punto(p, '#modal [data-abrir=alfa] button'));
+    assert.equal(await p.evaluate("document.querySelector('#f-nombre').value"), 'CLIENTE FICTICIO ALFA');
   });
 
   await check('I3/I4 · Imágenes, respaldo y PDF con indicaciones completas', async () => {
@@ -1636,16 +1859,20 @@ try {
       })()`), sizes);
     }
     assert.ok(manifest.icons.some(icon => icon.sizes === '512x512' && icon.purpose === 'maskable'));
-    await installation.evaluate(`{
+    // El aviso nativo puede llegar entre comandos CDP y reemplazar el evento simulado.
+    const simulacion = await installation.evaluate(`(() => {
+      const boton = document.querySelector('#pwaInstalar');
       const event = new Event('beforeinstallprompt', { cancelable: true });
-      event.prompt = async () => { window.promptInvocado = true; };
+      let invocado = false;
+      event.prompt = async () => { invocado = true; };
       window.dispatchEvent(event);
-    }`);
-    await installation.wait('!document.querySelector("#pwaInstalar").hidden');
-    await installation.click('#pwaInstalar');
-    assert.equal(await installation.evaluate('window.promptInvocado && document.querySelector("#pwaInstalar").hidden'), true);
-    await installation.evaluate('window.dispatchEvent(new Event("appinstalled"))');
-    assert.equal(await installation.evaluate('document.querySelector("#pwaInstalar").hidden'), true);
+      const visible = !boton.hidden;
+      boton.click();
+      const ocultoTrasPulsar = boton.hidden;
+      window.dispatchEvent(new Event('appinstalled'));
+      return { visible, invocado, ocultoTrasPulsar, ocultoTrasInstalar: boton.hidden };
+    })()`);
+    assert.deepEqual(simulacion, { visible: true, invocado: true, ocultoTrasPulsar: true, ocultoTrasInstalar: true });
   });
 
   await check('PWA · Recarga, fuente e HTML descargable sin red', async () => {

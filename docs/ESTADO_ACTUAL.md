@@ -1,5 +1,12 @@
 # Estado actual
-Fecha 2026-12-13. GitHub Pages sirve la versión 1.31.0 desde `main` (`b767eae`). La versión 1.31.1 está en `codex/resumen-consolidado-v1.31.1`, para revisión. [Verificación y despliegue de 1.31.0](https://github.com/kdnaskrlos/Montajes-Sublimacion/actions/runs/48637594764).
+GitHub Pages sirve 1.31.1. La rama `codex/resumen-interactivo-v1.31.2` parte de `main` en `f7d0b2a`. [Integración de 1.31.1](https://github.com/kdnaskrlos/Montajes-Sublimacion/pull/10).
+
+## Versión 1.31.2 · Resumen interactivo
+
+- La tabla consolidada permite arrastrar las 16 categorías con animación y desplazamiento en los bordes. Talla sigue fija. El orden de Resumen se guarda de forma independiente y se puede restablecer al orden de fábrica.
+- Al pulsar una talla, la ventana lista los clientes y sus cantidades por categoría original, en el orden visible en Resumen. Pulsar un cliente abre su pedido. Los gestos de desplazamiento y arrastre se distinguen de una pulsación.
+- El respaldo conserva el formato 1 y el campo `ordenResumen`. Los grupos antiguos se expanden a categorías actuales al mostrarse. Los ajustes guardados se conservan hasta que se personaliza o se restablece el orden.
+- Pasaron 55 comprobaciones (47 anteriores y ocho nuevas) con `node tests/i0.mjs --no-sandbox` en Chromium 156, con ratón y emulación táctil. La apertura `file://` se sustituyó por HTTP local debido a la política del entorno. Pasó la compilación con `node scripts/build-pages.mjs`. Queda pendiente la comprobación en un dispositivo móvil físico. [Capturas](capturas/v1.31.2).
 
 ## Versión 1.31.1 · Resumen consolidado
 
@@ -116,4 +123,4 @@ I6: mejoras funcionales según necesidades reales del usuario (medio). Evaluar I
 
 ## Próxima acción
 
-Revisar el PR de Resumen consolidado. La integración en `main` y el despliegue de 1.31.1 requieren autorización expresa.
+Revisar el PR de Resumen interactivo. La integración en `main` y el despliegue de 1.31.2 requieren autorización expresa.
